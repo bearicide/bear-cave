@@ -1,25 +1,70 @@
-(()=>{if(window.top!==window.self||document.querySelector('[data-mb-ad-strip]'))return;
-const base=new URL(document.currentScript?.src||'https://bearicide.github.io/bear-cave/site-ads.js');
-const root=new URL('./',base);const path=location.pathname;
-const ads=[
-{img:'1000022204.gif',label:'Explore the Bear Cave',href:'./'},
-{img:'1000022194.webp',label:'Free music tools',href:'./'},
-{img:'1000022195.webp',label:'Play Retrocade',href:'retrocade/'},
-{img:'1000022196.webp',label:'Explore BearBeats',href:'bearbeats.html'},
-{img:'1000022199.webp',label:'MATTBEAR web design',href:'https://bearicide.github.io/'}
-];const relevant=path.includes('retrocade')?2:/bearbeat|knock|prismatic|ethereal|tectonic|faultline|drum-machine|citrus_turntable/.test(path)?3:path.includes('promo')?4:path.endsWith('/bear-cave/')?0:1;
-if(/\/retrocade\/(games\/|admin\.html|network\.html)/.test(path)||/kaoss-command-2\.html$/.test(path)||/\/promotions\.html$/.test(path))return;
-const chosen=ads[relevant];const link=new URL(chosen.href,root).href;
-const style=document.createElement('style');style.textContent=`
-.mb-site-ad{box-sizing:border-box;max-width:1100px;width:calc(100% - 24px);margin:22px auto;padding:10px;border:1px solid #64458b;border-radius:12px;background:#100f1e;color:#fff;font:13px system-ui,sans-serif;clear:both}
-.mb-site-ad__top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;color:#b8c4d6}
-.mb-site-ad__top a{color:#76eaff}
-.mb-site-ad__image{display:block;max-width:100%;margin:auto;text-align:center}
-.mb-site-ad__image img{display:block;max-width:100%;width:auto;height:auto;max-height:210px;object-fit:contain;margin:auto;border-radius:6px}
-.mb-site-ad__image:focus-visible{outline:3px solid #70eaff;outline-offset:3px}
-@media(max-width:520px){.mb-site-ad{margin:16px auto}.mb-site-ad__image img{max-height:170px}}
-`;document.head.append(style);
-const section=document.createElement('aside');section.className='mb-site-ad';section.dataset.mbAdStrip='';section.setAttribute('aria-label','MATTBEAR featured project');section.innerHTML='<div class="mb-site-ad__top"><span>FEATURED PROJECT</span><a href="'+new URL('promotions.html',root).href+'">All promotions</a></div><a class="mb-site-ad__image" href="'+link+'" aria-label="'+chosen.label+'"><img src="'+new URL('assets/'+chosen.img,root).href+'" alt="'+chosen.label+'" loading="lazy" decoding="async"></a>';
-const insert=()=>{if(document.querySelector('[data-mb-ad-strip]'))return;const footer=document.querySelector('footer');if(footer)footer.before(section);else document.body.append(section)};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',insert,{once:true});else insert();
+(() => {
+  if (window.top !== window.self || document.querySelector('[data-mb-ad-strip]')) return;
+
+  const root = new URL('./', document.currentScript.src);
+  const path = location.pathname;
+  if (/\/retrocade\/(games\/|admin\.html|network\.html)/.test(path) ||
+      /\/(kaoss-command-2|promotions|promo-studio)\.html$/.test(path)) return;
+
+  const cavePath = path.startsWith(root.pathname) ? path.slice(root.pathname.length) : null;
+  // The Cave home already features these projects in its discovery grid.
+  if (cavePath === '' || cavePath === 'index.html') return;
+
+  const banners = {
+    cave: ['1000022197.webp', 1536, 512, 'Explore Bear Cave', './'],
+    arcade: ['1000022195.webp', 1536, 864, 'Play Retrocade', 'retrocade/'],
+    beats: ['1000022196.webp', 1536, 864, 'Explore BearBeats', 'bearbeats.html'],
+    music: ['1000022194.webp', 1536, 865, 'Browse the Cave’s music tools', './#make']
+  };
+
+  let banner = banners.cave;
+  if (cavePath === null) {
+    if (/^\/(MATTBEARCADE|arcade)(\/|\.html$)/.test(path)) banner = banners.arcade;
+    if (/^\/(music|music-toys|mattbear-allfalldown)\//.test(path)) banner = banners.beats;
+  } else if (/^retrocade\//.test(cavePath) || cavePath === 'bearbeats.html') {
+    banner = banners.music;
+  } else if (/bearbeat|knock|prismatic|ethereal|tectonic|faultline|drum-machine|citrus_turntable/.test(cavePath)) {
+    banner = banners.beats;
+  } else {
+    banner = banners.arcade;
+  }
+
+  const [image, width, height, label, destination] = banner;
+  const section = document.createElement('aside');
+  section.className = 'mb-site-ad';
+  section.dataset.mbAdStrip = '';
+  section.setAttribute('aria-label', 'Featured project');
+  section.innerHTML = `
+    <div class="mb-site-ad__links">
+      <a class="mb-site-ad__title"></a>
+      <a class="mb-site-ad__gallery">All promotions</a>
+    </div>
+    <a class="mb-site-ad__image" tabindex="-1" aria-hidden="true">
+      <img alt="" loading="lazy" decoding="async" width="${width}" height="${height}">
+    </a>`;
+  const title = section.querySelector('.mb-site-ad__title');
+  const art = section.querySelector('.mb-site-ad__image');
+  title.textContent = label;
+  title.href = art.href = new URL(destination, root).href;
+  section.querySelector('.mb-site-ad__gallery').href = new URL('promotions.html', root).href;
+  const img = art.querySelector('img');
+  img.addEventListener('error', () => art.remove(), { once: true });
+  img.src = new URL('assets/' + image, root).href;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .mb-site-ad{box-sizing:border-box;width:min(680px,calc(100% - 24px));margin:24px auto;padding:12px;border:1px solid #4b5662;border-radius:14px;background:#10151c;color:#f0f7ff;font:600 15px/1.4 system-ui,sans-serif;clear:both}
+    .mb-site-ad__links{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:16px}
+    .mb-site-ad__links a{display:inline-flex;align-items:center;min-height:44px;color:#a7f5ff;text-decoration:underline}
+    .mb-site-ad__image{display:block;margin-top:4px}
+    .mb-site-ad__image img{display:block;width:100%;height:auto;max-height:220px;object-fit:contain;border-radius:8px}
+    .mb-site-ad a:focus-visible{outline:3px solid #a7f5ff;outline-offset:3px}
+  `;
+
+  const footer = document.querySelector('footer');
+  const mount = document.querySelector('[data-mb-featured-promo]');
+  document.head.append(style);
+  if (mount) mount.replaceWith(section);
+  else if (footer) footer.before(section);
+  else document.body.append(section);
 })();
