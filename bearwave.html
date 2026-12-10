@@ -29,10 +29,32 @@
 <section class="panel"><h2>XY TOUCH PAD</h2><div class="xy" id="xy" role="slider" tabindex="0" aria-label="XY filter cutoff and resonance"></div><p class="muted">Drag: left/right changes brightness, up/down changes resonance.</p><div class="row"><button class="btn" id="arp">ARP OFF</button><button class="btn" id="hold">HOLD OFF</button><button class="btn" id="octDown">OCT −</button><span id="octLabel">OCT 0</span><button class="btn" id="octUp">OCT +</button></div></section>
 <section class="panel"><h2>PLAY & CONTROLS</h2><div class="status" id="status" aria-live="polite">Ready. Tap a key to start audio.</div><p class="muted">Computer keys: A W S E D F T G Y H U J K · ← → change sounds · Space holds · Esc stops.</p><p class="muted">Launchkey Mini and Kaossilator Pro: standard MIDI notes, pitch bend, modulation CC1. MIDI devices may need browser permission.</p></section>
 </div><div class="keyboardDock" id="keyboardDock"><div class="dockHead"><strong>🎹 LIVE KEYBOARD</strong><button class="btn" id="dockToggle" aria-expanded="true" aria-controls="keyboard">HIDE KEYS</button></div><div class="keyboard" id="keyboard"></div></div><div class="footer">BEARWAVE · MATTBEAR · <a href="den.html">The Den</a> · <a href="index.html">Bear Cave</a> · Chrome/Edge recommended for MIDI</div></main>
-<script>(()=>{'use strict';const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));let ac,master,filter,analyser,delay,voices=new Map(),engine='analog',presetIndex=0,oct=0,hold=false,arp=false,arpTimer=null,midiAccess,keysHeld=new Set(),bend=0;
-const params={cutoff:4500,res:2,attack:.02,decay:.24,sustain:.65,release:.4,detune:8,morph:.35,volume:.48};const specs=[['cutoff','CUTOFF',120,16000,1],['res','RESONANCE',.5,18,.1],['attack','ATTACK',.005,2,.005],['decay','DECAY',.02,3,.01],['sustain','SUSTAIN',.01,1,.01],['release','RELEASE',.02,4,.01],['detune','DETUNE',0,45,1],['morph','MORPH',0,1,.01],['volume','VOLUME',0,.9,.01]];
+<script>(()=>{'use strict';const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));let ac,master,filter,analyser,dryGain,driveGain,voices=new Map(),engine='analog',presetIndex=0,oct=0,hold=false,arp=false,arpTimer=null,midiAccess,keysHeld=new Set(),bend=0;
+const params={cutoff:4500,res:2,attack:.02,decay:.24,sustain:.65,release:.4,detune:8,morph:.35,volume:.48,drive:0,sub:0};const specs=[['cutoff','CUTOFF',120,16000,1],['res','RESONANCE',.5,18,.1],['attack','ATTACK',.005,2,.005],['decay','DECAY',.02,3,.01],['sustain','SUSTAIN',.01,1,.01],['release','RELEASE',.02,4,.01],['detune','DETUNE',0,45,1],['morph','MORPH',0,1,.01],['volume','VOLUME',0,.9,.01],['drive','DRIVE',0,1,.01],['sub','SUB',0,1,.01]];
 const presets=[['NEON AFTERGLOW','wave',{cutoff:3900,res:3,attack:.4,decay:.9,sustain:.7,release:1.6,detune:13,morph:.3,volume:.43}],['BASS CAVE','analog',{cutoff:900,res:5,attack:.008,decay:.18,sustain:.48,release:.2,detune:9,morph:.2,volume:.6}],['GLASS GARDEN','fm',{cutoff:9500,res:2,attack:.008,decay:1.2,sustain:.1,release:1.8,detune:3,morph:.8,volume:.4}],['DARK CHOIR','wave',{cutoff:2800,res:2,attack:.8,decay:1.5,sustain:.8,release:2.5,detune:22,morph:.7,volume:.38}],['LASER TEETH','fm',{cutoff:11000,res:8,attack:.005,decay:.2,sustain:.5,release:.2,detune:6,morph:.95,volume:.38}],['SUNSET KEYS','analog',{cutoff:5600,res:1.5,attack:.015,decay:.5,sustain:.5,release:.7,detune:6,morph:.1,volume:.5}],['SUBTERRANEAN','analog',{cutoff:550,res:3,attack:.005,decay:.3,sustain:.7,release:.3,detune:2,morph:.05,volume:.65}],['ICE SIGNAL','fm',{cutoff:12500,res:3,attack:.01,decay:2,sustain:.08,release:2,detune:5,morph:.65,volume:.35}],['SLOW MOTION','wave',{cutoff:2500,res:2,attack:1.4,decay:1.6,sustain:.8,release:3,detune:20,morph:.5,volume:.38}],['ARCADE CORE','wave',{cutoff:8500,res:5,attack:.005,decay:.12,sustain:.7,release:.1,detune:2,morph:.95,volume:.4}],['BRASS MACHINE','analog',{cutoff:3600,res:3,attack:.05,decay:.4,sustain:.6,release:.3,detune:15,morph:.4,volume:.5}],['SPACE DUST','fm',{cutoff:7000,res:4,attack:.7,decay:1.2,sustain:.3,release:2.5,detune:16,morph:.55,volume:.35}]];
-function audio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=params.volume;filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=params.cutoff;filter.Q.value=params.res;analyser=ac.createAnalyser();analyser.fftSize=2048;master.connect(filter).connect(analyser).connect(ac.destination)}if(ac.state==='suspended')ac.resume();return ac}
+presets.push(['MC NASTY','wave',{
+ cutoff:1650,res:5.2,attack:.005,decay:.31,sustain:.72,release:.16,
+ detune:12,morph:.82,volume:.42,drive:.76,sub:.84
+}]);
+function updateDrive(now){
+ dryGain.gain.setTargetAtTime(1-params.drive,now,.018);
+ driveGain.gain.setTargetAtTime(params.drive*.78,now,.018);
+}
+function audio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=params.volume;filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=params.cutoff;filter.Q.value=params.res;analyser=ac.createAnalyser();analyser.fftSize=2048;dryGain=ac.createGain();driveGain=ac.createGain();
+ const shaper=ac.createWaveShaper(), curve=new Float32Array(2049);
+ for(let i=0;i<curve.length;i++){
+  const x=i/1024-1;
+  curve[i]=Math.tanh(x*3.2)/Math.tanh(3.2);
+ }
+ shaper.curve=curve;shaper.oversample='2x';
+ const limiter=ac.createDynamicsCompressor();
+ limiter.threshold.value=-5;limiter.knee.value=3;limiter.ratio.value=14;
+ limiter.attack.value=.003;limiter.release.value=.11;
+ master.connect(filter);
+ filter.connect(dryGain).connect(limiter);
+ filter.connect(shaper).connect(driveGain).connect(limiter);
+ limiter.connect(analyser).connect(ac.destination);
+ dryGain.gain.value=1-params.drive;driveGain.gain.value=params.drive*.78}if(ac.state==='suspended')ac.resume();return ac}
 function setParam(k,v){
  params[k]=v;
  syncDial(k);
@@ -40,6 +62,8 @@ function setParam(k,v){
  const now=ac.currentTime;
  if(k==='cutoff')filter.frequency.setTargetAtTime(v,now,.02);
  if(k==='res')filter.Q.setTargetAtTime(v,now,.02);
+ if(k==='drive')updateDrive(now);
+ if(k==='sub')for(const voice of voices.values())voice.subGain.gain.setTargetAtTime(v*.92,now,.024);
  if(k==='volume')master.gain.setTargetAtTime(v,now,.02);
  if(k==='detune'||k==='morph')for(const voice of voices.values())tuneVoice(voice,now);
  if(k==='sustain')for(const voice of voices.values()){
@@ -125,10 +149,11 @@ function midiControl(input,status,cc,value){
  }else if(cc===1)setParam('cutoff',120+value/127*15880);
 }
 function setEngine(n){engine=n;$('status').textContent=n.toUpperCase()+' engine ready'}
-function applyPreset(i){panic();presetIndex=(i+presets.length)%presets.length;const [name,eng,p]=presets[presetIndex];Object.assign(params,p);setEngine(eng);for(const [k,v] of Object.entries(params))setParam(k,v);drawControls();$('presetName').textContent=name;$('presetCount').textContent=(presetIndex+1)+' / '+presets.length}
+function applyPreset(i){panic();presetIndex=(i+presets.length)%presets.length;const [name,eng,p]=presets[presetIndex];Object.assign(params,{drive:0,sub:0},p);setEngine(eng);for(const [k,v] of Object.entries(params))setParam(k,v);drawControls();$('presetName').textContent=name;$('presetCount').textContent=(presetIndex+1)+' / '+presets.length}
 function freq(n){return 440*Math.pow(2,(n-69)/12)}
 function tuneVoice(voice,now){
- const {osc,base,mode,modGain}=voice;
+ const {osc,base,mode,modGain,sub}=voice;
+ sub.detune.setTargetAtTime(bend*200,now,.02);
  osc.forEach((o,i)=>{
   const spread=mode==='analog'?i-1:mode==='wave'&&i<2?(i?1:-1):0;
   o.detune.setTargetAtTime(bend*200+spread*params.detune,now,.02);
@@ -139,8 +164,11 @@ function tuneVoice(voice,now){
   modGain.gain.setTargetAtTime(base*(.3+params.morph*5),now,.02);
  }
 }
-function noteOn(n,vel=100){audio();if(voices.has(n))noteOff(n,true);if(voices.size>=8)noteOff(voices.keys().next().value,true);const t=ac.currentTime,f=freq(n),g=ac.createGain(),osc=[];let modGain;g.gain.setValueAtTime(.0001,t);const peak=clamp(vel/127,.1,1)*.22;g.gain.exponentialRampToValueAtTime(peak,t+Math.max(.005,params.attack));g.gain.exponentialRampToValueAtTime(Math.max(.0001,peak*params.sustain),t+params.attack+params.decay);g.connect(master);if(engine==='analog'){for(let i=0;i<3;i++){const o=ac.createOscillator();o.type=i===1?'sawtooth':'square';o.frequency.value=f;o.detune.value=(i-1)*params.detune;o.connect(g);o.start(t);osc.push(o)}}else if(engine==='wave'){for(let i=0;i<2;i++){const o=ac.createOscillator();o.type=i===0?'sawtooth':'triangle';o.frequency.value=f;o.detune.value=(i?1:-1)*params.detune;o.connect(g);o.start(t);osc.push(o)}const o=ac.createOscillator();o.type='sine';o.frequency.value=f*(1+params.morph);o.connect(g);o.start(t);osc.push(o)}else{const carrier=ac.createOscillator(),modulator=ac.createOscillator();modGain=ac.createGain();carrier.type='sine';carrier.frequency.value=f;modulator.frequency.value=f*(1+Math.round(params.morph*7));modGain.gain.value=f*(.3+params.morph*5);modulator.connect(modGain).connect(carrier.frequency);carrier.connect(g);carrier.start(t);modulator.start(t);osc.push(carrier,modulator)}const voice={g,osc,peak,base:f,mode:engine,modGain,decayEnd:t+params.attack+params.decay};voices.set(n,voice);tuneVoice(voice,t);document.querySelectorAll('[data-note="'+n+'"]').forEach(b=>b.classList.add('down'));$('status').textContent='Playing '+n+' · '+voices.size+' voice(s)'}
-function noteOff(n,force=false){const v=voices.get(n);if(!v)return;if(hold&&!force)return;const t=ac.currentTime;v.g.gain.cancelScheduledValues(t);v.g.gain.setValueAtTime(Math.max(.0001,v.g.gain.value),t);v.g.gain.exponentialRampToValueAtTime(.0001,t+(force?.025:params.release));for(const o of v.osc){try{o.stop(t+(force?.035:params.release+.05))}catch{}}voices.delete(n);document.querySelectorAll('[data-note="'+n+'"]').forEach(b=>b.classList.remove('down'))}
+function noteOn(n,vel=100){audio();if(voices.has(n))noteOff(n,true);if(voices.size>=8)noteOff(voices.keys().next().value,true);const t=ac.currentTime,f=freq(n),g=ac.createGain(),osc=[];let modGain;g.gain.setValueAtTime(.0001,t);const peak=clamp(vel/127,.1,1)*.22;g.gain.exponentialRampToValueAtTime(peak,t+Math.max(.005,params.attack));g.gain.exponentialRampToValueAtTime(Math.max(.0001,peak*params.sustain),t+params.attack+params.decay);g.connect(master);if(engine==='analog'){for(let i=0;i<3;i++){const o=ac.createOscillator();o.type=i===1?'sawtooth':'square';o.frequency.value=f;o.detune.value=(i-1)*params.detune;o.connect(g);o.start(t);osc.push(o)}}else if(engine==='wave'){for(let i=0;i<2;i++){const o=ac.createOscillator();o.type=i===0?'sawtooth':'triangle';o.frequency.value=f;o.detune.value=(i?1:-1)*params.detune;o.connect(g);o.start(t);osc.push(o)}const o=ac.createOscillator();o.type='sine';o.frequency.value=f*(1+params.morph);o.connect(g);o.start(t);osc.push(o)}else{const carrier=ac.createOscillator(),modulator=ac.createOscillator();modGain=ac.createGain();carrier.type='sine';carrier.frequency.value=f;modulator.frequency.value=f*(1+Math.round(params.morph*7));modGain.gain.value=f*(.3+params.morph*5);modulator.connect(modGain).connect(carrier.frequency);carrier.connect(g);carrier.start(t);modulator.start(t);osc.push(carrier,modulator)}const sub=ac.createOscillator(),subGain=ac.createGain();
+ sub.type='sine';sub.frequency.value=f/2;subGain.gain.value=params.sub*.92;
+ sub.connect(subGain).connect(g);sub.start(t);
+ const voice={g,osc,sub,subGain,peak,base:f,mode:engine,modGain,decayEnd:t+params.attack+params.decay};voices.set(n,voice);tuneVoice(voice,t);document.querySelectorAll('[data-note="'+n+'"]').forEach(b=>b.classList.add('down'));$('status').textContent='Playing '+n+' · '+voices.size+' voice(s)'}
+function noteOff(n,force=false){const v=voices.get(n);if(!v)return;if(hold&&!force)return;const t=ac.currentTime;v.g.gain.cancelScheduledValues(t);v.g.gain.setValueAtTime(Math.max(.0001,v.g.gain.value),t);v.g.gain.exponentialRampToValueAtTime(.0001,t+(force?.025:params.release));for(const o of [...v.osc,v.sub]){try{o.stop(t+(force?.035:params.release+.05))}catch{}}voices.delete(n);document.querySelectorAll('[data-note="'+n+'"]').forEach(b=>b.classList.remove('down'))}
 function panic(){for(const n of [...voices.keys()])noteOff(n,true);keysHeld.clear();$('status').textContent='All notes stopped'}
 const noteNumbers=[60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83];const blacks=new Set([1,3,6,8,10]);$('keyboard').innerHTML=noteNumbers.map((n,i)=>'<button class="key '+(blacks.has(n%12)?'black':'')+'" data-note="'+n+'" aria-label="MIDI note '+n+'">'+(['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][n%12])+'</button>').join('');const activePointers=new Map();document.querySelectorAll('[data-note]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const n=+b.dataset.note+oct*12;activePointers.set(e.pointerId,n);noteOn(n)};const release=e=>{const n=activePointers.get(e.pointerId);if(n!==undefined){noteOff(n);activePointers.delete(e.pointerId)}};b.onpointerup=release;b.onpointercancel=release;b.onlostpointercapture=release});
 const map='awsedftgyhujk';addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(document.activeElement.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const i=map.indexOf(e.key.toLowerCase());if(i>=0){e.preventDefault();const n=60+i+oct*12;keysHeld.add(e.code);noteOn(n);return}if(e.key==='ArrowLeft'){e.preventDefault();applyPreset(presetIndex-1)}if(e.key==='ArrowRight'){e.preventDefault();applyPreset(presetIndex+1)}if(e.code==='Space'&&!e.target.closest('.dial')){e.preventDefault();toggleHold()}if(e.key==='Escape')panic()});addEventListener('keyup',e=>{const i=map.indexOf(e.key.toLowerCase());if(i>=0){keysHeld.delete(e.code);noteOff(60+i+oct*12)}});addEventListener('blur',()=>{if(!hold)panic()});
